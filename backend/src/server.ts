@@ -8,6 +8,10 @@ import { initializeSocket } from "./socket/index.js";
 
 const PORT = Number(process.env.PORT) || 5000;
 
+httpServer.listen(PORT, "0.0.0.0", () => {
+  console.log(`Kindred backend running on port ${PORT}`);
+});
+
 async function startServer() {
   try {
     if (!process.env.JWT_SECRET) {
