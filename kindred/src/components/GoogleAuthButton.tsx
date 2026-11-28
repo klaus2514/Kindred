@@ -14,7 +14,7 @@ export function GoogleAuthButton({
     setLoading(true);
 
     const apiUrl = (
-      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
+      process.env.NEXT_PUBLIC_API_URL
     ).replace(/\/$/, '');
 
     window.location.assign(`${apiUrl}/api/auth/google`);
