@@ -38,6 +38,14 @@ export function authenticate(
 ) {
   const token = req.cookies?.kindred_token;
 
+  console.log("[AUTH DIAGNOSTIC]", {
+    path: req.originalUrl,
+    origin: req.headers.origin,
+    cookiesParsed: Boolean(req.cookies),
+    cookieNames: req.cookies ? Object.keys(req.cookies) : [],
+    tokenReceived: Boolean(token)
+  });
+
   if (!token) {
     return res.status(401).json({
       success: false,
@@ -64,7 +72,6 @@ export function authenticate(
       });
     }
 
-    // Support both the existing "id" payload and standard JWT "sub".
     const userId = decoded.id ?? decoded.sub;
     const email = decoded.email;
     const role = decoded.role;
@@ -90,7 +97,9 @@ export function authenticate(
     };
 
     return next();
-  } catch {
+  } catch (error) {
+    console.error("[AUTH JWT ERROR]", error);
+
     return res.status(401).json({
       success: false,
       message: "Session expired or invalid"
