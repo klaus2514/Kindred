@@ -55,17 +55,20 @@ export default function LoginScreen() {
     try {
       console.log('[Kindred Login] Sending request to Render');
 
-      const response = await fetch(`${API_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Client-Platform': 'mobile',
-        },
-        body: JSON.stringify({
-          email: cleanEmail,
-          password,
-        }),
-      });
+      const response = await fetch(
+        `${API_URL}/api/auth/login?platform=mobile`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Client-Platform': 'mobile',
+          },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password,
+          }),
+        }
+      );
 
       console.log('[Kindred Login] HTTP status:', response.status);
 
@@ -94,8 +97,8 @@ export default function LoginScreen() {
         return;
       }
 
-      if (!data.token) {
-        console.log('[Kindred Login] Server did not return a token');
+      if (!data.token || typeof data.token !== 'string') {
+        console.log('[Kindred Login] Server did not return a valid token');
 
         Alert.alert(
           'Authentication error',
@@ -109,6 +112,7 @@ export default function LoginScreen() {
       console.log('[Kindred Login] Token saved successfully');
 
       const onboardingCompleted =
+        data.onboardingCompleted === true ||
         data.user?.onboardingCompleted === true;
 
       Alert.alert(

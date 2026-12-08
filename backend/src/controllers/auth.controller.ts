@@ -51,10 +51,21 @@ function setAuthCookie(res: Response, token: string) {
   });
 }
 
-// Include the JWT in the JSON response only for the mobile app.
+// Return the JWT in JSON for mobile requests.
+// Supports both the request header and query parameter.
 function getMobileToken(req: Request, token: string) {
+  const headerPlatform = req.get("X-Client-Platform");
+
+  const queryPlatform =
+    typeof req.query.platform === "string"
+      ? req.query.platform
+      : undefined;
+
   const isMobile =
-    req.get("X-Client-Platform")?.trim().toLowerCase() === "mobile";
+    headerPlatform?.trim().toLowerCase() === "mobile" ||
+    queryPlatform?.trim().toLowerCase() === "mobile";
+
+  console.log("[Auth] Mobile token response:", isMobile);
 
   return isMobile ? { token } : {};
 }
