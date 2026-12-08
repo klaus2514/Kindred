@@ -51,6 +51,14 @@ function setAuthCookie(res: Response, token: string) {
   });
 }
 
+// Include the JWT in the JSON response only for the mobile app.
+function getMobileToken(req: Request, token: string) {
+  const isMobile =
+    req.get("X-Client-Platform")?.trim().toLowerCase() === "mobile";
+
+  return isMobile ? { token } : {};
+}
+
 function clearAuthCookie(res: Response) {
   res.clearCookie(TOKEN_COOKIE, authCookieOptions);
 }
@@ -279,6 +287,7 @@ export async function registerWithEmail(
     return res.status(201).json({
       success: true,
       message: "Your Kindred account has been created.",
+      ...getMobileToken(req, token),
       onboardingCompleted: false,
       redirectTo: "/onboarding",
       user: {
@@ -378,6 +387,7 @@ export async function loginWithEmail(
     return res.status(200).json({
       success: true,
       message: "Welcome back.",
+      ...getMobileToken(req, token),
       role: "user",
       onboardingCompleted: user.onboardingCompleted,
       redirectTo: user.onboardingCompleted

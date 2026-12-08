@@ -36,7 +36,13 @@ export function authenticate(
   res: Response,
   next: NextFunction
 ) {
-  const token = req.cookies?.kindred_token;
+  // Mobile app authentication: Authorization: Bearer <token>
+  const authorization = req.get("Authorization");
+
+  const bearerToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+
+  // Website authentication: HTTP-only kindred_token cookie
+  const token = bearerToken || req.cookies?.kindred_token;
 
   console.log("[AUTH DIAGNOSTIC]", {
     path: req.originalUrl,
