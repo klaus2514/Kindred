@@ -128,7 +128,7 @@ export async function googleMobileLogin(
     let isNewUser = false;
 
     if (user) {
-      if (!user.isActive) {
+      if (user.isActive === false) {
         return res.status(403).json({
           success: false,
           message: "This account is currently unavailable.",

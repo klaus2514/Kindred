@@ -25,25 +25,27 @@ export function authorize(...allowedRoles: Role[]) {
         });
       }
 
-      // Verify the current admin account and role in MongoDB.
       if (auth.role !== "user") {
         const admin = await Admin.findById(auth.id).select(
           "_id email role isActive"
         );
 
-        if (!admin || !admin.isActive || admin.role !== auth.role) {
+        if (
+          !admin ||
+          admin.isActive !== true ||
+          admin.role !== auth.role
+        ) {
           return res.status(403).json({
             success: false,
             message: "Administrator account is inactive or permissions have changed"
           });
         }
       } else {
-        // Verify that the user account is still active.
         const user = await User.findById(auth.id).select(
           "_id isActive"
         );
 
-        if (!user || !user.isActive) {
+        if (!user || user.isActive === false) {
           return res.status(403).json({
             success: false,
             message: "User account is inactive"
