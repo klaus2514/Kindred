@@ -14,6 +14,10 @@ import {
 } from "../controllers/auth.controller.js";
 
 import {
+  googleMobileLogin,
+} from "../controllers/google-mobile.controller.js";
+
+import {
   getAdminReports,
   updateReportStatus,
 } from "../controllers/report.controller.js";
@@ -23,7 +27,7 @@ import { authorize } from "../middleware/authorize.js";
 
 const router = Router();
 
-// Google OAuth
+// Browser Google OAuth
 router.get(
   "/google",
   passport.authenticate("google", {
@@ -40,6 +44,9 @@ router.get(
   }),
   googleLoginSuccess
 );
+
+// Native mobile Google OAuth
+router.post("/google/mobile", googleMobileLogin);
 
 // Normal user authentication
 router.post("/register", registerWithEmail);

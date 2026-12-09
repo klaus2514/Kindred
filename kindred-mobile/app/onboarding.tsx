@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
+import { fetch as expoFetch } from 'expo/fetch';
 
 const API_URL = 'https://kindred-jj2k.onrender.com/api';
 const TOKEN_KEY = 'kindred_token';
@@ -405,17 +406,18 @@ export default function OnboardingScreen() {
     const formData = new FormData();
 
     selectedPhotos.forEach((photo, index) => {
-      formData.append(
-        'photos',
-        {
-          uri: photo.uri,
-          name: photo.fileName || `kindred-photo-${index + 1}.jpg`,
-          type: photo.mimeType || 'image/jpeg',
-        } as any
-      );
+      // Create a real File object from the local image URI.
+      const imageFile = new File(photo.uri);
+
+      const fileName =
+        photo.fileName || `kindred-photo-${index + 1}.jpg`;
+
+      formData.append('photos', imageFile, fileName);
     });
 
-    const response = await fetch(`${API_URL}/profile/photos`, {
+    // Expo fetch handles native File and FormData uploads.
+    // Do not set Content-Type manually; the multipart boundary is automatic.
+    const response = await expoFetch(`${API_URL}/profile/photos`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,

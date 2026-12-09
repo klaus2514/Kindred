@@ -1,5 +1,7 @@
 
 import { useState } from 'react';
+import { API_BASE_URL } from '../config/api';
+
 import {
   View,
   Text,
@@ -12,11 +14,23 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
+
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 
-const API_URL = 'https://kindred-jj2k.onrender.com';
+import {
+  GoogleSignin,
+  isSuccessResponse,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
+
+const GOOGLE_WEB_CLIENT_ID =
+  '481176601421-580rh8r4rfeqn00t71g1buvrg7uft9et.apps.googleusercontent.com';
+
+GoogleSignin.configure({
+  webClientId: GOOGLE_WEB_CLIENT_ID,
+});
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -25,27 +39,30 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const isBusy = loading || googleLoading;
+
+  const navigateAfterLogin = (onboardingCompleted: boolean) => {
+    if (onboardingCompleted) {
+      router.replace('/(tabs)' as any);
+    } else {
+      router.replace('/onboarding' as any);
+    }
+  };
 
   const handleLogin = async () => {
-    console.log('[Kindred Login] Button pressed');
-
-    if (loading) {
-      console.log('[Kindred Login] Already processing login');
-      return;
-    }
+    if (isBusy) return;
 
     const cleanEmail = email.trim().toLowerCase();
-
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailPattern.test(cleanEmail)) {
-      console.log('[Kindred Login] Invalid email');
       Alert.alert('Invalid email', 'Please enter a valid email address.');
       return;
     }
 
     if (!password) {
-      console.log('[Kindred Login] Password is empty');
       Alert.alert('Password required', 'Please enter your password.');
       return;
     }
@@ -53,10 +70,8 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      console.log('[Kindred Login] Sending request to Render');
-
       const response = await fetch(
-        `${API_URL}/api/auth/login?platform=mobile`,
+        `${API_BASE_URL}/auth/login?platform=mobile`,
         {
           method: 'POST',
           headers: {
@@ -70,76 +85,138 @@ export default function LoginScreen() {
         }
       );
 
-      console.log('[Kindred Login] HTTP status:', response.status);
-
       const data = await response.json();
-
-      console.log(
-        '[Kindred Login] Response keys:',
-        Object.keys(data)
-      );
-
-      console.log(
-        '[Kindred Login] Server message:',
-        data.message
-      );
-
-      console.log(
-        '[Kindred Login] Token received:',
-        Boolean(data.token)
-      );
 
       if (!response.ok) {
         Alert.alert(
           'Login unsuccessful',
-          data.message || 'Incorrect email or password. Please try again.'
+          data.message || 'Incorrect email or password.'
         );
         return;
       }
 
       if (!data.token || typeof data.token !== 'string') {
-        console.log('[Kindred Login] Server did not return a valid token');
-
         Alert.alert(
           'Authentication error',
-          'The server did not return a login token. Please try again later.'
+          'The server did not return a login token.'
         );
         return;
       }
 
       await SecureStore.setItemAsync('kindred_token', data.token);
 
-      console.log('[Kindred Login] Token saved successfully');
-
-      const onboardingCompleted =
-        data.onboardingCompleted === true ||
-        data.user?.onboardingCompleted === true;
-
-      Alert.alert(
-        'Welcome back!',
-        'You have successfully logged in.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => {
-              if (onboardingCompleted) {
-                router.replace('/(tabs)' as any);
-              } else {
-                router.replace('/onboarding' as any);
-              }
-            },
-          },
-        ]
-      );
+      Alert.alert('Welcome back!', 'You have successfully logged in.', [
+        {
+          text: 'Continue',
+          onPress: () =>
+            navigateAfterLogin(
+              data.onboardingCompleted === true ||
+              data.user?.onboardingCompleted === true
+            ),
+        },
+      ]);
     } catch (error) {
       console.error('[Kindred Login] Error:', error);
 
       Alert.alert(
         'Connection problem',
-        'We could not connect to Kindred. Please check your internet connection and try again.'
+        'We could not connect to Kindred. Check your internet connection and try again.'
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (isBusy) return;
+
+    setGoogleLoading(true);
+
+    try {
+      await GoogleSignin.hasPlayServices({
+        showPlayServicesUpdateDialog: true,
+      });
+
+      const googleResponse = await GoogleSignin.signIn();
+
+      if (!isSuccessResponse(googleResponse)) {
+        return;
+      }
+
+      const idToken = googleResponse.data.idToken;
+
+      if (!idToken) {
+        throw new Error(
+          'Google did not return an ID token. Check your Web OAuth Client ID.'
+        );
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/auth/google/mobile`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Client-Platform': 'mobile',
+          },
+          body: JSON.stringify({ idToken }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || 'Google authentication failed.'
+        );
+      }
+
+      if (!data.token || typeof data.token !== 'string') {
+        throw new Error('Kindred did not return an authentication token.');
+      }
+
+      await SecureStore.setItemAsync('kindred_token', data.token);
+
+      Alert.alert(
+        'Welcome to Kindred!',
+        data.message || 'Google sign-in successful.',
+        [
+          {
+            text: 'Continue',
+            onPress: () =>
+              navigateAfterLogin(data.onboardingCompleted === true),
+          },
+        ]
+      );
+    } catch (error: any) {
+      console.error('[Kindred Google Login] Error:', error);
+
+      if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
+        return;
+      }
+
+      if (error?.code === statusCodes.IN_PROGRESS) {
+        Alert.alert(
+          'Please wait',
+          'Google sign-in is already in progress.'
+        );
+        return;
+      }
+
+      if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        Alert.alert(
+          'Google Play Services unavailable',
+          'Update Google Play Services on your Android phone and try again.'
+        );
+        return;
+      }
+
+      Alert.alert(
+        'Google Sign-In failed',
+        error?.message || 'Unable to sign in with Google. Please try again.'
+      );
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -157,7 +234,7 @@ export default function LoginScreen() {
           <Pressable
             onPress={() => router.back()}
             style={styles.backButton}
-            disabled={loading}
+            disabled={isBusy}
           >
             <Text style={styles.backText}>‹</Text>
           </Pressable>
@@ -186,7 +263,7 @@ export default function LoginScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="email"
-              editable={!loading}
+              editable={!isBusy}
               returnKeyType="next"
             />
 
@@ -195,7 +272,7 @@ export default function LoginScreen() {
 
               <Pressable
                 onPress={() => setShowPassword(!showPassword)}
-                disabled={loading}
+                disabled={isBusy}
               >
                 <Text style={styles.showPassword}>
                   {showPassword ? 'Hide' : 'Show'}
@@ -213,14 +290,14 @@ export default function LoginScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="current-password"
-              editable={!loading}
+              editable={!isBusy}
               returnKeyType="done"
               onSubmitEditing={handleLogin}
             />
 
             <Pressable
               style={styles.forgotButton}
-              disabled={loading}
+              disabled={isBusy}
               onPress={() =>
                 Alert.alert(
                   'Forgot password?',
@@ -234,10 +311,10 @@ export default function LoginScreen() {
             <Pressable
               style={[
                 styles.primaryButton,
-                loading && styles.disabledButton,
+                isBusy && styles.disabledButton,
               ]}
               onPress={handleLogin}
-              disabled={loading}
+              disabled={isBusy}
             >
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />
@@ -256,19 +333,23 @@ export default function LoginScreen() {
             </View>
 
             <Pressable
-              style={styles.googleButton}
-              disabled={loading}
-              onPress={() =>
-                Alert.alert(
-                  'Google Sign-In',
-                  'Google OAuth integration for the mobile app is coming next.'
-                )
-              }
+              style={[
+                styles.googleButton,
+                isBusy && styles.disabledButton,
+              ]}
+              disabled={isBusy}
+              onPress={handleGoogleLogin}
             >
-              <Text style={styles.googleG}>G</Text>
-              <Text style={styles.googleText}>
-                Continue with Google
-              </Text>
+              {googleLoading ? (
+                <ActivityIndicator color="#4285F4" />
+              ) : (
+                <>
+                  <Text style={styles.googleG}>G</Text>
+                  <Text style={styles.googleText}>
+                    Continue with Google
+                  </Text>
+                </>
+              )}
             </Pressable>
           </View>
 
@@ -277,7 +358,7 @@ export default function LoginScreen() {
 
             <Pressable
               onPress={() => router.push('/signup' as any)}
-              disabled={loading}
+              disabled={isBusy}
             >
               <Text style={styles.footerLink}>Create an account</Text>
             </Pressable>

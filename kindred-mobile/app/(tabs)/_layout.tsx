@@ -61,6 +61,16 @@ export default function TabLayout() {
           ),
         }}
       />
+
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'My Profile',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon emoji="♙" focused={focused} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

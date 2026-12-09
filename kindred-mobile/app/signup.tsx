@@ -1,5 +1,6 @@
 
 import { useState } from 'react';
+import { API_BASE_URL } from '../config/api';
 import {
   View,
   Text,
@@ -15,8 +16,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import {
+  GoogleSignin,
+  isSuccessResponse,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 
-const API_URL = 'http://192.168.31.149:5000';
+const GOOGLE_WEB_CLIENT_ID =
+  '481176601421-580rh8r4rfeqn00t71g1buvrg7uft9et.apps.googleusercontent.com';
+
+GoogleSignin.configure({
+  webClientId: GOOGLE_WEB_CLIENT_ID,
+});
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -67,7 +78,7 @@ export default function SignupScreen() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/auth/register`, {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -121,6 +132,103 @@ export default function SignupScreen() {
       Alert.alert(
         'Connection problem',
         'We could not connect to Kindred. Please check your internet connection and try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    if (loading) return;
+
+    setLoading(true);
+
+    try {
+      await GoogleSignin.hasPlayServices();
+
+      const googleResponse = await GoogleSignin.signIn();
+
+      if (!isSuccessResponse(googleResponse)) {
+        return;
+      }
+
+      const idToken = googleResponse.data.idToken;
+
+      if (!idToken) {
+        Alert.alert(
+          'Google Sign-In failed',
+          'Google did not return an ID token. Please try again.'
+        );
+        return;
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/auth/google/mobile`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Client-Platform': 'mobile',
+          },
+          body: JSON.stringify({ idToken }),
+        }
+      );
+
+      const data = await response.json();
+
+      console.log('GOOGLE SIGNUP STATUS:', response.status);
+      console.log(
+        'GOOGLE SIGNUP RESPONSE:',
+        JSON.stringify(data, null, 2)
+      );
+
+      if (!response.ok) {
+        Alert.alert(
+          'Google Sign-Up failed',
+          data.message || 'Unable to create your account with Google.'
+        );
+        return;
+      }
+
+      if (!data.token) {
+        Alert.alert(
+          'Authentication error',
+          'The server did not return an authentication token.'
+        );
+        return;
+      }
+
+      await SecureStore.setItemAsync('kindred_token', data.token);
+
+      router.replace(
+        data.onboardingCompleted ? '/(tabs)' as any : '/onboarding' as any
+      );
+    } catch (error: any) {
+      console.error('Google signup error:', error);
+
+      if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
+        return;
+      }
+
+      if (error?.code === statusCodes.IN_PROGRESS) {
+        Alert.alert(
+          'Please wait',
+          'Google Sign-In is already in progress.'
+        );
+        return;
+      }
+
+      if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        Alert.alert(
+          'Google Play Services unavailable',
+          'Please update Google Play Services and try again.'
+        );
+        return;
+      }
+
+      Alert.alert(
+        'Google Sign-In error',
+        error?.message || 'Something went wrong while signing in with Google.'
       );
     } finally {
       setLoading(false);
@@ -248,19 +356,23 @@ export default function SignupScreen() {
             </View>
 
             <Pressable
-              style={styles.googleButton}
+              style={[
+                styles.googleButton,
+                loading && styles.disabledButton,
+              ]}
               disabled={loading}
-              onPress={() =>
-                Alert.alert(
-                  'Google Sign-In',
-                  'Google OAuth integration is coming next.'
-                )
-              }
+              onPress={handleGoogleSignup}
             >
-              <Text style={styles.googleG}>G</Text>
-              <Text style={styles.googleText}>
-                Sign up with Google
-              </Text>
+              {loading ? (
+                <ActivityIndicator color="#4285F4" />
+              ) : (
+                <>
+                  <Text style={styles.googleG}>G</Text>
+                  <Text style={styles.googleText}>
+                    Sign up with Google
+                  </Text>
+                </>
+              )}
             </Pressable>
           </View>
 
