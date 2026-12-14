@@ -35,6 +35,13 @@ export default function RootLayout() {
         />
 
         <Stack.Screen
+          name="edit-profile"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+
+        <Stack.Screen
           name="modal"
           options={{ presentation: 'modal' }}
         />

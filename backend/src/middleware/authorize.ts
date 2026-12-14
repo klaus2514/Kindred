@@ -30,6 +30,12 @@ export function authorize(...allowedRoles: Role[]) {
           "_id email role isActive"
         );
 
+        console.log("[ADMIN ACCOUNT CHECK]", {
+          userFound: Boolean(admin),
+          roleMatches: admin?.role === auth.role,
+          isActive: admin?.isActive
+        });
+
         if (
           !admin ||
           admin.isActive !== true ||
@@ -42,8 +48,19 @@ export function authorize(...allowedRoles: Role[]) {
         }
       } else {
         const user = await User.findById(auth.id).select(
-          "_id isActive"
+          "_id email isActive"
         );
+
+        console.log("[USER ACCOUNT CHECK]", {
+          requestPath: req.originalUrl,
+          tokenId: auth.id,
+          userFound: Boolean(user),
+          databaseId: user?._id?.toString(),
+          idMatches: user
+            ? user._id.toString() === auth.id
+            : false,
+          isActive: user?.isActive
+        });
 
         if (!user || user.isActive === false) {
           return res.status(403).json({

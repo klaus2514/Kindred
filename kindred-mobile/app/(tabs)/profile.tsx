@@ -104,10 +104,12 @@ export default function ProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState('');
+  const [accountIssue, setAccountIssue] = useState(false);
 
   const loadProfile = useCallback(async () => {
     try {
       setError('');
+      setAccountIssue(false);
 
       const token = await SecureStore.getItemAsync('kindred_token');
 
@@ -129,6 +131,15 @@ export default function ProfileScreen() {
       if (response.status === 401) {
         await SecureStore.deleteItemAsync('kindred_token');
         router.replace('/login' as any);
+        return;
+      }
+
+      if (
+        response.status === 403 &&
+        data.message === 'User account is inactive'
+      ) {
+        setAccountIssue(true);
+        setError(data.message);
         return;
       }
 
@@ -212,11 +223,60 @@ export default function ProfileScreen() {
     );
   }
 
+  // Dedicated screen for the backend's inactive-account response.
+  if (accountIssue && !profile) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text style={styles.accountIssueIcon}>♡</Text>
+
+        <Text style={styles.errorTitle}>
+          We couldn't verify your account
+        </Text>
+
+        <Text style={styles.errorText}>
+          Kindred couldn't verify the account linked to this session.
+          Your account may be inactive, or your current session may
+          be linked to an unavailable account.
+        </Text>
+
+        <Text style={styles.accountHelpText}>
+          Please log out and sign in again. If the problem continues,
+          contact Kindred support.
+        </Text>
+
+        <Pressable
+          style={[
+            styles.retryButton,
+            loggingOut && styles.disabledButton,
+          ]}
+          onPress={handleLogout}
+          disabled={loggingOut}
+        >
+          {loggingOut ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.retryButtonText}>
+              Log out and sign in again
+            </Text>
+          )}
+        </Pressable>
+
+        <Text style={styles.footer}>
+          kindred. · Find your kind of connection.
+        </Text>
+      </SafeAreaView>
+    );
+  }
+
   if (error && !profile) {
     return (
       <SafeAreaView style={styles.centered}>
         <Text style={styles.errorIcon}>♡</Text>
-        <Text style={styles.errorTitle}>Couldn't load your profile</Text>
+
+        <Text style={styles.errorTitle}>
+          Couldn't load your profile
+        </Text>
+
         <Text style={styles.errorText}>{error}</Text>
 
         <Pressable
@@ -276,7 +336,9 @@ export default function ProfileScreen() {
             <Text style={styles.logo}>
               kindred<Text style={styles.dot}>.</Text>
             </Text>
-            <Text style={styles.headerSubtitle}>Your space, your story.</Text>
+            <Text style={styles.headerSubtitle}>
+              Your space, your story.
+            </Text>
           </View>
 
           <Pressable
@@ -334,7 +396,9 @@ export default function ProfileScreen() {
           {profile?.bio ? (
             <Text style={styles.bio}>{profile.bio}</Text>
           ) : (
-            <Text style={styles.emptyText}>Add a little about yourself.</Text>
+            <Text style={styles.emptyText}>
+              Add a little about yourself.
+            </Text>
           )}
         </View>
 
@@ -385,7 +449,10 @@ export default function ProfileScreen() {
         </Section>
 
         <View style={styles.accountCard}>
-          <Text style={styles.accountTitle}>Your Kindred account</Text>
+          <Text style={styles.accountTitle}>
+            Your Kindred account
+          </Text>
+
           <Text style={styles.accountDescription}>
             Your profile is your introduction. Keep it authentic and
             let people discover your kind of connection.
@@ -403,10 +470,14 @@ export default function ProfileScreen() {
           onPress={handleLogout}
           disabled={loggingOut}
         >
-          <Text style={styles.bottomLogoutText}>Log out of Kindred</Text>
+          <Text style={styles.bottomLogoutText}>
+            Log out of Kindred
+          </Text>
         </Pressable>
 
-        <Text style={styles.footer}>kindred. · Find your kind of connection.</Text>
+        <Text style={styles.footer}>
+          kindred. · Find your kind of connection.
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -647,6 +718,11 @@ const styles = StyleSheet.create({
     color: '#E65B70',
     fontSize: 65,
   },
+  accountIssueIcon: {
+    color: '#E65B70',
+    fontSize: 70,
+    marginBottom: 8,
+  },
   errorTitle: {
     color: '#30252A',
     fontSize: 19,
@@ -661,17 +737,29 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 10,
   },
+  accountHelpText: {
+    color: '#A3948D',
+    fontSize: 12,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 13,
+  },
   retryButton: {
     backgroundColor: '#E65B70',
     borderRadius: 14,
-    paddingHorizontal: 30,
-    paddingVertical: 13,
-    marginTop: 22,
+    paddingHorizontal: 25,
+    paddingVertical: 15,
+    marginTop: 25,
+    minWidth: 220,
+    alignItems: 'center',
   },
   retryButtonText: {
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   errorLogout: {
     padding: 15,
